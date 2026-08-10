@@ -119,7 +119,7 @@ python3 convert_to_bin_spectra6.py --help
 | Option         | Default     | Description                                                                 |
 | -------------- | ----------- | --------------------------------------------------------------------------- |
 | `--screen`     | `133`       | Target panel: `133` (13.3", 1200 × 1600) or `315` (31.5", 1440 × 2560).      |
-| `--dither`     | `atkinson`  | Dithering algorithm. `atkinson` = best color, slower. `fs` = Floyd–Steinberg, much faster. |
+| `--dither`     | `atkinson`  | Dithering algorithm. `atkinson` = best color, slower. `atkinson-fast` = same metric via a lookup table, ~10x faster, not pixel-exact. `fs` = Floyd–Steinberg, fastest. |
 | `--fit`        | `letterbox` | How to fit the image into the panel frame. See below.                       |
 | `--letterbox`  | `black`     | Letterbox bar color: `black` or `white`. Ignored by `--fit crop`.           |
 | `--output-dir` | _(none)_    | Folder to write `.bin` files into. Default: next to each input image.       |
@@ -164,6 +164,16 @@ bars, so the flag does nothing.
   pleasing, color-accurate result. It runs a per-pixel pass in Python, so expect roughly
   **20–30 seconds per image** on the 13.3" panel — and **around twice that on the 31.5"**,
   which has 1.9× the pixels.
+- **`atkinson-fast`** uses the same tuned metric via a precomputed lookup table instead of
+  computing it per pixel, cutting that to roughly **2–5 seconds per image** (~10x faster).
+  It is **not pixel-exact** against `atkinson`: error-diffusion dithering is chaotic, so a
+  few early rounding differences compound across the image (measured ~67% exact pixel
+  agreement on a busy test photo). Side-by-side spot checks look like two different noise
+  seeds of the same dither rather than a degraded result, but treat that as a visual
+  impression, not a guarantee — reach for plain `atkinson` if you need the exact reference
+  output. Good for iterating on `--brightness`/`--contrast`/`--saturation` without the full
+  wait, or batch-converting an album where "close to `atkinson`, much faster" is an
+  acceptable trade.
 - **`fs`** (Floyd–Steinberg) is near-instant and suited to fast iteration or converting many
   images in one batch, with slightly less color accuracy.
 
@@ -272,7 +282,9 @@ Full specifications live alongside this readme in `EL133UF1 Image Conversion Spe
   Make sure `pillow-heif` installed correctly: `pip install pillow-heif`.
 - **Atkinson feels stuck**
   It isn't — it's just slow (~20–30 s per image on `--screen 133`, roughly double on
-  `--screen 315`). Use `--dither fs` if you need speed.
+  `--screen 315`). Try `--dither atkinson-fast` for a ~10x-faster approximation of the same
+  metric (not pixel-exact — see [Which dithering should I use?](#which-dithering-should-i-use)),
+  or `--dither fs` if you want the fastest option and don't need Atkinson's look.
 - **The image appears rotated, mirrored, or torn on the panel**
   Check the settings of `--screen`. The 13.3" and 31.5" layouts are not
   interchangeable — check the `.bin` size matches the table at the top of this readme.
